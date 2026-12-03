@@ -165,11 +165,12 @@ def _judge_answers(items, retriever, settings) -> dict:
     for item in items:
         answer = answer_question(item.question, retriever.retrieve(item.question), llm)
         grade = judge_answer(item, answer, judge_llm)
-        row = {
-            "correctness": grade["correctness"],
-            "faithfulness": grade["faithfulness"],
-            **citation_scores(item, answer),
-        }
+        row = {"correctness": grade["correctness"], "faithfulness": grade["faithfulness"]}
+        if item.answerable:
+            row.update(citation_scores(item, answer))
+        else:
+            # Unanswerable questions have no relevant source to cite; score the refusal.
+            row["declined_correctly"] = 1.0 if grade["correctness"] >= 4 else 0.0
         rows.append(row)
         details.append(
             {"id": item.id, "answer": answer.text, **row, "reasoning": grade["reasoning"]}

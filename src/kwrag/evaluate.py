@@ -96,10 +96,15 @@ You grade answers from a question-answering system about Kitchener-Waterloo hous
 You are given the question, a reference answer written by a person, the source passages the \
 system was shown, and the system's answer. Grade strictly and only on what is written.
 
-correctness (1-5): does the answer convey the facts in the reference answer? 5 = all key \
-facts, no errors; 3 = partly right or missing key facts; 1 = wrong or no answer.
-faithfulness (1-5): is every claim in the answer supported by the source passages? 5 = fully \
-supported; 3 = some unsupported claims; 1 = mostly unsupported.
+correctness (1-5): does the answer correctly answer the question that was asked? Use the \
+reference answer to check facts. The reference often adds context beyond what the question \
+asks; do not lower the score for leaving that context out. 5 = answers what was asked with no \
+errors; 4 = answers it with a minor slip or vagueness; 3 = partly answers it, or misses a fact \
+the question asks for; 2 = mostly wrong; 1 = wrong, or no answer.
+faithfulness (1-5): is every factual claim in the answer supported by the source passages? \
+5 = fully supported; 3 = some unsupported claims; 1 = mostly unsupported. When an answer \
+says the sources lack the information, suggesting what kind of document might contain it is \
+expected behaviour, not an unsupported claim.
 
 If the reference answer says the question cannot be answered from the documents, a correct \
 answer says it cannot find the information (correctness 5) and an answer that guesses scores 1."""

@@ -144,12 +144,42 @@ What the numbers show:
   like `| Kitchener – Cambridge – Waterloo | 1,250 | 1,205 | -3.6 | ...`, with no indication of
   which number is which. The parser now rewrites every row as a sentence that names its columns:
   *"Kitchener – Cambridge – Waterloo — Under Construction (Units), Oct. 2026: 6,552; ..."*.
+- **Not every `##` is a heading.** In CMHC's tables `##` is a value meaning "not calculable",
+  and its legend line (`##` plus a non-breaking space) was parsed as a markdown heading, so
+  70 table chunks were cited as "not calculable / extreme value". Headings now require a
+  plain space, and each table becomes its own section named after the table title.
 - **Landing pages aren't documents.** The first version indexed MPAC's methodology *web page*,
   which only links to the guide; indexing the 28-page PDF it links to took that source from 4
   chunks to 41.
 
 With `--judge`, each answer is graded 1-5 for **correctness** against a reference answer and
 **faithfulness** to the retrieved passages, and citations are checked automatically.
+
+### Answer quality: local baseline
+
+First run, fully offline: `google/gemma-4-e4b` (a 4B-parameter model in LM Studio) both
+answers and grades, over all 24 questions.
+
+| Metric | Score |
+|---|---|
+| Correctness (1-5) | 4.88 |
+| Faithfulness to sources (1-5) | 5.00 |
+| Answers with at least one citation | 100% |
+| Answers citing a relevant document | 100% |
+| Citations to sources that don't exist | 0% |
+| Unanswerable questions correctly declined | 4 / 4 |
+
+Treat these as a ceiling rather than a measurement: a small model grading its own answers
+is a lenient judge. Spot checks agree with most grades but not all. For example, one rental
+target answer scored 5 while describing the target only indirectly. A stronger, independent
+judge (`JUDGE_MODEL`) is the next step.
+
+**The first rubric was wrong.** It scored 4.21, but reading the judge's reasoning showed the
+answers were right. They were penalized for omitting extra context the reference answers
+included, which the questions never asked for (asked for the next rate announcement date,
+the model gave it and lost points for not also naming the next Monetary Policy Report date).
+The rubric now grades whether the question asked was answered, using the reference only to
+check facts. Lesson: read the judge's reasoning before trusting its scores.
 
 ## Project layout
 
