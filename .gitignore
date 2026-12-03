@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets
+.env
+
+# Downloaded documents and built indexes (rebuild with `kwrag fetch` and `kwrag ingest`)
+data/raw/
+data/processed/
+data/index/
+
+# Eval run outputs
+eval/runs/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

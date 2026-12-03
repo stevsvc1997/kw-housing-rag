@@ -1,0 +1,183 @@
+# KW Housing Q&A
+
+Ask questions about the Kitchener-Waterloo housing market and get answers grounded in public
+documents, with a citation on every claim.
+
+> *"How does MPAC decide what my house is assessed at?"*
+> *"How many new homes has Waterloo committed to by 2031?"*
+> *"What does CMHC expect for home prices this year?"*
+
+The project is a complete retrieval-augmented generation (RAG) pipeline: document ingestion,
+hybrid search with reranking, cited answers from an LLM, and an evaluation harness that
+measures each retrieval stage, so every design choice is backed by a number.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Ingestion["Ingestion (kwrag fetch / ingest)"]
+        S[sources.yaml] --> F[Download<br/>PDF + HTML]
+        F --> P[Parse<br/>pages / headings]
+        P --> C[Chunk<br/>~220 words, sentence overlap]
+    end
+
+    C --> V[(Chroma<br/>bge-small embeddings)]
+    C --> B[(BM25<br/>keyword index)]
+
+    subgraph Query["Query (kwrag ask / web app)"]
+        Q[Question] --> D[Dense search]
+        Q --> K[Keyword search]
+        D --> R[Reciprocal Rank<br/>Fusion]
+        K --> R
+        R --> X[Cross-encoder<br/>rerank]
+        X --> G[LLM answer<br/>with citations]
+    end
+
+    V -.-> D
+    B -.-> K
+    G --> A[Answer + linked sources]
+```
+
+| Stage | Choice | Why |
+|---|---|---|
+| Parsing | `pypdf` per page, `trafilatura` for HTML split on headings | Each chunk keeps a page number or section heading to cite |
+| Tables | Each row rewritten as a sentence naming its columns | A row split from its header is still readable (see below) |
+| Chunking | ~220 words, packed by sentence, 40-word overlap, never crossing a page or heading | Even chunk sizes without cutting sentences |
+| Dense retrieval | `BAAI/bge-small-en-v1.5` in Chroma (cosine) | Small, fast, strong on retrieval benchmarks; runs on CPU |
+| Sparse retrieval | BM25 | Catches exact terms dense models miss: by-law numbers, rates, program names |
+| Fusion | Reciprocal Rank Fusion (k=60) | Combines rankings without calibrating scores across methods |
+| Reranking | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Reads question and passage together; reorders the fused candidates |
+| Generation | Claude (default) or any local model through LM Studio | One interface, switch with `LLM_PROVIDER` |
+| Citations | Numbered sources in the prompt, parsed and validated | Works with any model; citations to non-existent sources are flagged |
+
+## Data
+
+All documents are public and listed in [`data/sources.yaml`](data/sources.yaml). They are
+downloaded at build time rather than committed, since each publisher keeps the rights to its
+content.
+
+| Publisher | Documents |
+|---|---|
+| MPAC | Property assessment guides; residential valuation methodology (2016 assessment cycle edition) |
+| CMHC | 2026 Housing Market Outlook update; October 2026 housing starts by metro area |
+| City of Waterloo | Affordable Housing Strategy, housing pledge, Housing Accelerator Fund actions |
+| City of Kitchener | Zoning by-law overview |
+| Bank of Canada | October 2026 policy rate decision |
+
+Listing-level sales data (MLS) isn't public, so the assistant explains prices from published
+reports rather than individual sales.
+
+## Getting started
+
+Requires Python 3.11+.
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate            # Windows  (source .venv/bin/activate on macOS/Linux)
+pip install -e ".[dev]"
+
+cp .env.example .env              # then add your ANTHROPIC_API_KEY
+
+kwrag fetch                       # download the documents
+kwrag ingest                      # parse, chunk, embed and index
+kwrag ask "How often are Ontario properties reassessed?"
+streamlit run app/streamlit_app.py
+```
+
+### Running with a local model instead
+
+Start the local server in [LM Studio](https://lmstudio.ai), load a model, then:
+
+```bash
+pip install -e ".[local]"
+# in .env
+LLM_PROVIDER=lmstudio
+LMSTUDIO_MODEL=            # leave empty to use whichever model is loaded
+```
+
+Retrieval (embeddings and reranking) always runs locally, so the only paid step is
+generating the answer.
+
+## Evaluation
+
+[`eval/questions.jsonl`](eval/questions.jsonl) holds hand-written questions, each labelled
+with the source documents that answer it. Some are deliberately unanswerable from the
+documents, to check that the assistant says so instead of guessing.
+
+```bash
+kwrag eval            # retrieval metrics for every retrieval setup (free, runs locally)
+kwrag eval --judge    # also generate answers and grade them with an LLM
+```
+
+Each answerable question is labelled with its source documents and an **evidence** string
+that the answering passage must contain (for example `"$385,500"`). Retrieval is scored two
+ways, neither tied to chunk ids, so the labels survive re-chunking:
+
+- **Passage level**: hit@5 (the answering passage is in the top five) and MRR (how high it ranks)
+- **Document level**: hit@5 and recall over the relevant documents
+
+### Results (20 answerable questions, k=5)
+
+| Setup | Passage hit@5 | Passage MRR | Document hit@5 | Document recall |
+|---|---|---|---|---|
+| Dense only | 0.90 | 0.78 | 1.00 | 0.93 |
+| BM25 only | 0.95 | 0.81 | 1.00 | 0.93 |
+| Hybrid (RRF) | 0.95 | 0.81 | 1.00 | 0.95 |
+| **Hybrid + rerank** | **0.95** | **0.92** | 1.00 | 0.93 |
+
+What the numbers show:
+
+- **Document-level metrics are too easy.** Every setup scores 1.00 because with ten documents,
+  some passage from the right one almost always shows up. Passage-level labels are what
+  separate the setups, which is why the eval uses them.
+- **Dense and BM25 fail on different questions.** *"Do I feel the whole increase at once?"*
+  has no words in common with the answer ("increases are phased in over a four-year period"),
+  so BM25 misses and dense finds it. *"What share of new housing should be affordable?"* is the
+  reverse: BM25 matches "minimum of 30%" while dense misses. Fusing both covers each case.
+- **Reranking mainly improves ordering**, raising MRR from 0.81 to 0.92, so the answering
+  passage is usually first. It also causes the one remaining miss: on the rental-target
+  question it pushes the passage stating "39 per cent" out of the top five.
+
+### Lessons from building it
+
+- **Tables lose their meaning when chunked.** CMHC's housing-starts tables came through as rows
+  like `| Kitchener – Cambridge – Waterloo | 1,250 | 1,205 | -3.6 | ...`, with no indication of
+  which number is which. The parser now rewrites every row as a sentence that names its columns:
+  *"Kitchener – Cambridge – Waterloo — Under Construction (Units), Oct. 2026: 6,552; ..."*.
+- **Landing pages aren't documents.** The first version indexed MPAC's methodology *web page*,
+  which only links to the guide; indexing the 28-page PDF it links to took that source from 4
+  chunks to 41.
+
+With `--judge`, each answer is graded 1-5 for **correctness** against a reference answer and
+**faithfulness** to the retrieved passages, and citations are checked automatically.
+
+## Project layout
+
+```
+src/kwrag/
+  ingest/fetch.py   download sources, record hashes in a manifest
+  ingest/parse.py   PDF pages and HTML sections to text
+  ingest/chunk.py   sentence-packed overlapping chunks
+  index.py          Chroma vector index and BM25 index
+  retrieve.py       hybrid retrieval, RRF and reranking
+  llm.py            Claude and LM Studio providers
+  answer.py         prompt, citations
+  evaluate.py       retrieval metrics and LLM grading
+  cli.py            kwrag fetch | ingest | ask | eval
+app/streamlit_app.py
+eval/questions.jsonl
+tests/
+```
+
+## Roadmap
+
+- Add Cornerstone Association of REALTORS monthly Waterloo Region market reports
+- Grow the eval set and add harder questions that need facts from two documents
+- Merge very short sections (single-line headings) into their neighbours before chunking
+- A structured-data path for numeric questions (median price by area and month) alongside text retrieval
+- Query rewriting for follow-up questions in a chat session
+- Scheduled re-fetch so monthly reports stay current
+
+## Disclaimer
+
+General information drawn from public documents, not financial, legal or real estate advice.

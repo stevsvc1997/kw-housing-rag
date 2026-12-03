@@ -1,0 +1,81 @@
+# Public documents the pipeline indexes. Files are downloaded by `kwrag fetch` into data/raw/
+# and are not committed: each publisher keeps the rights to its own content.
+#
+# Fields:
+#   id        stable identifier used in citations and the eval set (never rename once used)
+#   title     human-readable name shown next to citations
+#   publisher who published it
+#   url       where to download it
+#   type      pdf | html
+#   topic     assessment | market | policy | rates | zoning
+
+sources:
+  - id: mpac-understanding-assessment
+    title: Understanding Your Property Assessment
+    publisher: MPAC
+    url: https://mpac.ca/sites/default/files/docs/pdf/UnderstandingPropertyAssessment-EN.pdf
+    type: pdf
+    topic: assessment
+
+  - id: mpac-residential-urban
+    title: How MPAC Assesses Urban Residential Properties
+    publisher: MPAC
+    url: https://www.mpac.ca/sites/default/files/docs/pdf/One-Pager_Res_Urban_EN.pdf
+    type: pdf
+    topic: assessment
+
+  - id: mpac-residential-methodology
+    title: "Methodology Guide: Valuing Residential Properties in Ontario"
+    publisher: MPAC
+    url: https://mpac.ca/sites/default/files/docs/pdf/ResidentialProperties.pdf
+    type: pdf
+    topic: assessment
+
+  - id: cmhc-hmo-summer-2026
+    title: Summer Update 2026 Housing Market Outlook
+    publisher: CMHC
+    url: https://www.cmhc-schl.gc.ca/observer/2026/summer-update-2026-housing-market-outlook
+    type: html
+    topic: market
+
+  - id: cmhc-starts-oct-2026
+    title: Housing Starts and Construction Data, October 2026
+    publisher: CMHC
+    url: https://www.cmhc-schl.gc.ca/media-newsroom/news-releases/2026/housing-starts-construction-data-october-2026
+    type: html
+    topic: market
+
+  - id: waterloo-affordable-housing-strategy
+    title: City of Waterloo Affordable Housing Strategy
+    publisher: City of Waterloo
+    url: https://www.waterloo.ca/media/nfrf4dtp/affordable-housing-strategy.pdf
+    type: pdf
+    topic: policy
+
+  - id: waterloo-housing-pledge
+    title: Council Approves Affordable Housing Strategy and Confirms Housing Pledge
+    publisher: City of Waterloo
+    url: https://www.waterloo.ca/news/posts/council-approves-affordable-housing-strategy-and-confirms-housing-pledge/
+    type: html
+    topic: policy
+
+  - id: waterloo-removing-barriers
+    title: Removing Barriers to Build More Homes, Faster in Waterloo
+    publisher: City of Waterloo
+    url: https://www.waterloo.ca/news/posts/removing-barriers-to-build-more-homes-faster-in-waterloo-ontario/
+    type: html
+    topic: policy
+
+  - id: kitchener-zoning-bylaw
+    title: Kitchener Zoning By-law Overview
+    publisher: City of Kitchener
+    url: https://www.kitchener.ca/development-and-construction/zoning/zoning-bylaw/
+    type: html
+    topic: zoning
+
+  - id: boc-rate-decision-oct-2026
+    title: Bank of Canada Raises the Policy Rate to 2.5% (October 28, 2026)
+    publisher: Bank of Canada
+    url: https://www.bankofcanada.ca/2026/10/fad-press-release-2026-10-28/
+    type: html
+    topic: rates
