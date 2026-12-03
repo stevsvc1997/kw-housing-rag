@@ -59,7 +59,9 @@ class ClaudeLLM:
             # The SDK raises TypeError at request time when it finds no credentials at all.
             if "authentication" not in str(e).lower():
                 raise
-            raise LLMError("No Claude API key found. Set ANTHROPIC_API_KEY in .env.") from e
+            raise LLMError(
+                "No Claude credentials found. Run `ant auth login`, or set ANTHROPIC_API_KEY."
+            ) from e
         except self._anthropic.RateLimitError as e:
             raise LLMError("Claude API rate limit reached. Try again shortly.") from e
         except self._anthropic.APIStatusError as e:
@@ -108,9 +110,10 @@ class LMStudioLLM:
             models = self.client.models.list().data
         except Exception as e:
             raise LLMError("Could not reach LM Studio. Is its local server running?") from e
-        if not models:
-            raise LLMError("No model is loaded in LM Studio.")
-        return models[0].id
+        chat_models = [m.id for m in models if "embed" not in m.id.lower()]
+        if not chat_models:
+            raise LLMError("No chat model is loaded in LM Studio.")
+        return chat_models[0]
 
     def complete(self, system: str, user: str, max_tokens: int = 4000) -> Completion:
         response = self.client.chat.completions.create(

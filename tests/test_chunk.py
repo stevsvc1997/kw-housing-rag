@@ -89,8 +89,21 @@ def test_linearize_tables_names_every_value():
     # Empty cells are dropped rather than printed as blank values.
     assert "Guelph — Under Construction (Units), Sep. 2026: 325; " in text
     # A row is one sentence, so the chunker never separates a label from its values.
-    assert len(split_text(text.split("\n\n")[1], 200, 0)) == 1
+    assert len(split_text(text.split("\n\n")[2], 200, 0)) == 1
     assert "% change: ." not in text
+
+
+def test_titled_table_becomes_its_own_section():
+    sections = split_markdown(linearize_tables(TABLE))
+    assert sections[1].heading == "Housing Indicators, September 2026 – October 2026"
+    assert "Kitchener – Cambridge – Waterloo — " in sections[1].text
+
+
+def test_hash_legend_with_non_breaking_space_is_not_a_heading():
+    legend = "##" + "\N{NO-BREAK SPACE}" + "not calculable"
+    sections = split_markdown(f"## Key facts\nStarts fell.\n{legend}\nMore text.")
+    assert [s.heading for s in sections] == ["Key facts"]
+    assert "not calculable" in sections[0].text
 
 
 def test_month_abbreviations_do_not_split_sentences():

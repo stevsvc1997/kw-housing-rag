@@ -12,6 +12,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 load_dotenv(PROJECT_ROOT / ".env")
 
+# An empty `ANTHROPIC_API_KEY=` line in .env would still take precedence over an
+# `ant auth login` profile and authenticate with an empty key, so drop empty values.
+for _name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+    if not os.environ.get(_name, "").strip():
+        os.environ.pop(_name, None)
+
 
 def _env(name: str, default: str = "") -> str:
     value = os.getenv(name, "").strip()

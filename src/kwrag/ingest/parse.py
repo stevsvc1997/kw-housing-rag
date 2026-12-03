@@ -105,7 +105,8 @@ def _table_to_text(lines: list[str]) -> str:
                 parts.append(label)
         columns.append(", ".join(parts) or f"column {col}")
 
-    sentences = []
+    # A titled table becomes its own section, so its chunks cite the table by name.
+    sentences = [f"### {title}"] if title else []
     for row in rows:
         values = "; ".join(f"{name}: {v}" for name, v in zip(columns, row[1:], strict=True) if v)
         prefix = f"{title}: " if title else ""
@@ -114,7 +115,10 @@ def _table_to_text(lines: list[str]) -> str:
     return "\n\n".join(sentences)
 
 
-_HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+# A markdown heading needs a plain space or tab after the #s. Matching any whitespace
+# also caught CMHC's table legend "##<non-breaking space>not calculable", where ## is a
+# cell value, not markup.
+_HEADING = re.compile(r"^(#{1,6})[ \t]+(.*)$")
 
 
 def split_markdown(markdown: str) -> list[Section]:
@@ -129,7 +133,7 @@ def split_markdown(markdown: str) -> list[Section]:
             sections.append(Section(text=text, heading=heading))
 
     for line in markdown.splitlines():
-        match = _HEADING.match(line.strip())
+        match = _HEADING.match(line.strip(" \t"))
         if match:
             flush()
             buffer = []
