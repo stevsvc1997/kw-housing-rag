@@ -1,0 +1,6 @@
+[server]
+# Only accept connections from this computer. Remove to share on your local network.
+address = "localhost"
+
+[browser]
+gatherUsageStats = false

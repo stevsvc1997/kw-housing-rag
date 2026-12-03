@@ -69,34 +69,115 @@ reports rather than individual sales.
 
 ## Getting started
 
-Requires Python 3.11+.
+Requires Python 3.11+. Commands are for Windows PowerShell; macOS/Linux equivalents are noted.
+Retrieval (embeddings and reranking) always runs locally. The only step that can cost money is
+generating answers with the Claude API, and running a local model through LM Studio makes it
+free.
 
-```bash
+### 1. One-time setup
+
+```powershell
+git clone https://github.com/stevsvc1997/kw-housing-rag.git
+cd kw-housing-rag
+
 python -m venv .venv
-.venv\Scripts\activate            # Windows  (source .venv/bin/activate on macOS/Linux)
-pip install -e ".[dev]"
+.venv\Scripts\Activate.ps1              # macOS/Linux: source .venv/bin/activate
+pip install -e ".[dev,local]"
 
-cp .env.example .env              # then add your ANTHROPIC_API_KEY
+Copy-Item .env.example .env             # macOS/Linux: cp .env.example .env
 
-kwrag fetch                       # download the documents
-kwrag ingest                      # parse, chunk, embed and index
-kwrag ask "How often are Ontario properties reassessed?"
-streamlit run app/streamlit_app.py
+kwrag fetch                             # download the documents
+kwrag ingest                            # parse, chunk, embed and index (first run downloads the models)
 ```
 
-### Running with a local model instead
+If PowerShell says *"running scripts is disabled on this system"* when activating, allow local
+scripts for your user once, then activate again:
 
-Start the local server in [LM Studio](https://lmstudio.ai), load a model, then:
-
-```bash
-pip install -e ".[local]"
-# in .env
-LLM_PROVIDER=lmstudio
-LMSTUDIO_MODEL=            # leave empty to use whichever model is loaded
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
-Retrieval (embeddings and reranking) always runs locally, so the only paid step is
-generating the answer.
+### 2. Choose the model that writes answers
+
+**Option A: local model with LM Studio (free, offline)**
+
+1. Install [LM Studio](https://lmstudio.ai) and download a chat model (tested with
+   `google/gemma-4-e4b`).
+2. Load the model and start the local server, either in the app (Developer tab → start
+   server, port 1234) or from a terminal:
+
+   ```powershell
+   lms load google/gemma-4-e4b
+   lms server start
+   lms server status                    # should say the server is running on port 1234
+   ```
+
+3. In `.env`:
+
+   ```
+   LLM_PROVIDER=lmstudio
+   LMSTUDIO_MODEL=google/gemma-4-e4b     # or leave empty to use whichever model is loaded
+   ```
+
+Keep LM Studio's "Serve on Local Network" setting off so the server only accepts requests from
+your own machine.
+
+**Option B: Claude API**
+
+Set `LLM_PROVIDER=anthropic` in `.env` and give the app credentials in one of two ways:
+
+- Sign in with the [`ant` CLI](https://github.com/anthropics/anthropic-cli/releases) by running
+  `ant auth login`. No key is stored in the project.
+- Or set an API key as a user environment variable. Avoid putting it in `.env` or typing it
+  into a command you'll share:
+
+  ```powershell
+  [Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY", "<your key>", "User")
+  ```
+
+  Open a new terminal afterwards. `$env:ANTHROPIC_API_KEY.Length` should print a number.
+
+The API is prepaid. Set a monthly spend limit and leave auto-reload off in the Claude Console
+so there are no surprise charges.
+
+### 3. Ask questions
+
+Each time you come back to the project:
+
+```powershell
+cd kw-housing-rag
+.venv\Scripts\Activate.ps1               # prompt now starts with (.venv)
+```
+
+Make sure LM Studio's server is running if you're using it (`lms server status`), then either
+ask in the terminal:
+
+```powershell
+kwrag ask "How does MPAC decide what my house is assessed at?"
+```
+
+or start the web app:
+
+```powershell
+streamlit run app\streamlit_app.py
+```
+
+The app opens at http://localhost:8501. Press `Ctrl+C` in the terminal to stop it, and run
+`deactivate` to leave the virtual environment.
+
+[`.streamlit/config.toml`](.streamlit/config.toml) keeps the app on `localhost`, so other
+devices on your network can't open it, and turns off Streamlit's usage statistics. Remove the
+`address` line if you do want to share it on your network.
+
+### Troubleshooting
+
+| Message | Fix |
+|---|---|
+| `Index not found` / `chunks.jsonl not found` | Run `kwrag fetch` then `kwrag ingest` |
+| `Could not reach LM Studio` | Start the server: `lms server start`, or the Developer tab in LM Studio |
+| `No chat model is loaded in LM Studio` | `lms load google/gemma-4-e4b` |
+| `No Claude credentials found` | Run `ant auth login` or set `ANTHROPIC_API_KEY`, or switch to LM Studio |
+| `kwrag` is not recognized | Activate the virtual environment first |
 
 ## Evaluation
 
@@ -195,6 +276,7 @@ src/kwrag/
   evaluate.py       retrieval metrics and LLM grading
   cli.py            kwrag fetch | ingest | ask | eval
 app/streamlit_app.py
+.streamlit/config.toml  local-only server, no usage statistics
 eval/questions.jsonl
 tests/
 ```
